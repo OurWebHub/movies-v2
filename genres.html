@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍿</text></svg>">
+    <title>Movie Night</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="bar">
+        <a class="brand" href="#/">Movie Night</a>
+        <form id="search" role="search">
+            <input type="search" name="q" placeholder="Search all of IMDb" aria-label="Search all of IMDb" autocomplete="off" enterkeyhint="search">
+        </form>
+        <a class="book" href="https://forms.gle/i3RCjvxHSVi5ek6k9">Book Now</a>
+    </header>
+    <nav id="nav" aria-label="Sections">
+        <a href="#/">Genres</a>
+        <a href="#/for-you">For you</a>
+        <a href="#/shortlist">Shortlist<b data-count="shortlist"></b></a>
+        <a href="#/likes">Liked<b data-count="likes"></b></a>
+        <a href="#/lists">Lists</a>
+    </nav>
+    <main id="view" tabindex="-1"></main>
+    <footer>
+        Information courtesy of <a href="https://www.imdb.com">IMDb</a>. Used with permission.
+        Languages from <a href="https://www.wikidata.org">Wikidata</a>. <span id="updated"></span>
+    </footer>
+
+    <dialog id="save" aria-labelledby="save-title">
+        <h2 id="save-title">Save to…</h2>
+        <p id="save-name"></p>
+        <div id="save-lists"></div>
+        <form id="new-list">
+            <input name="name" placeholder="New list name" aria-label="New list name" maxlength="60" required autocomplete="off">
+            <button>Create</button>
+        </form>
+        <button class="done" type="button">Done</button>
+    </dialog>
+    <div id="toast" role="status"></div>
+
+    <script src="imdb.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

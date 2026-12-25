@@ -1,0 +1,44 @@
+name: Update catalogue and deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 14 * * *"   # daily, after IMDb refreshes its datasets
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build catalogue from IMDb datasets
+        run: python3 scripts/build_catalog.py --cache "$RUNNER_TEMP/imdb"
+      - name: Collect the site
+        run: mkdir _site && cp -r *.html *.css *.js data _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      # GitHub switches off schedules in repos with no commits for 60 days; this resets that clock.
+      - name: Keep the daily schedule on
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/deploy.yml/enable"

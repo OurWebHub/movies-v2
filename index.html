@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍿</text></svg>">
+    <title>Ask for a Date</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            position: relative;
+        }
+        body::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: url('https://4kwallpapers.com/images/walls/thumbs_3t/10248.jpg') no-repeat center / cover;
+            opacity: 0.5;
+            z-index: -1;
+        }
+        h1 { color: #333; margin: -60px 0 50px; font-size: clamp(26px, 6vw, 36px); }
+        .button-container { display: flex; justify-content: center; min-height: 80px; }
+        .button {
+            padding: 15px 25px;
+            font: inherit;
+            font-size: 24px;
+            cursor: pointer;
+            margin: 10px;
+            border: none;
+            color: #fff;
+            text-decoration: none;
+        }
+        .yes-button { background-color: #1e7e34; }
+        .no-button {
+            background-color: #c82333;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>Will you accept for a movie night with me?</h1>
+    <div class="button-container">
+        <a class="button yes-button" href="genres.html">Yes</a>
+        <button class="button no-button" type="button">No</button>
+    </div>
+
+    <script>
+        const yes = document.querySelector('.yes-button');
+        const no = document.querySelector('.no-button');
+
+        function dodge() {
+            const { width, height } = no.getBoundingClientRect();
+            const y = yes.getBoundingClientRect();
+            const old = no.getBoundingClientRect();
+            const hits = (left, top, box) =>
+                left < box.right + 10 && left + width > box.left - 10 &&
+                top < box.bottom + 10 && top + height > box.top - 10;
+            let left, top, tries = 0;
+            // Land somewhere on screen that is neither under the finger nor on top of "Yes".
+            do {
+                left = Math.random() * Math.max(0, innerWidth - width);
+                top = Math.random() * Math.max(0, innerHeight - height);
+            } while (++tries < 50 && (hits(left, top, y) || hits(left, top, old)));
+            Object.assign(no.style, { position: 'fixed', margin: 0, left: left + 'px', top: top + 'px' });
+        }
+
+        no.addEventListener('pointerenter', event => {       // mouse gets close
+            if (event.pointerType === 'mouse') dodge();
+        });
+        no.addEventListener('pointerdown', event => {        // finger touches it
+            event.preventDefault();
+            if (event.pointerType !== 'mouse') dodge();
+        });
+        no.addEventListener('click', dodge);                 // keyboard: no escape either
+        addEventListener('resize', () => { if (no.style.position === 'fixed') dodge(); });
+    </script>
+</body>
+</html>
