@@ -78,25 +78,34 @@ def rows(name, cache):
             yield line.rstrip("\n").split("\t")
 
 
+def wikidata(query):
+    body = urllib.parse.urlencode({"query": query, "format": "json"}).encode()
+    for attempt in range(4):
+        try:
+            request = urllib.request.Request("https://query.wikidata.org/sparql", data=body, headers=AGENT)
+            with fetch(request) as response:
+                return [row["id"]["value"] for row in json.load(response)["results"]["bindings"]]
+        except ValueError:  # Wikidata cuts the reply short when a query times out
+            if attempt == 3:
+                raise
+            time.sleep(20)
+
+
+def load_marvel():
+    """IMDb ids of everything tagged as part of the Marvel Cinematic Universe (Q642878)."""
+    found = wikidata("SELECT DISTINCT ?id WHERE "
+                     "{ ?f wdt:P8345|wdt:P1434|wdt:P179 wd:Q642878; wdt:P345 ?id }")
+    return {int(i[2:]) for i in found if i[:2] == "tt" and i[2:].isdigit()}
+
+
 def load_languages():
     masks = collections.defaultdict(int)
     for bit, (_, name, items) in enumerate(LANGUAGES):
         count = 0
         for item in items:
-            query = f"SELECT ?id WHERE {{ ?f wdt:P364 wd:{item}; wdt:P345 ?id }}"
-            body = urllib.parse.urlencode({"query": query, "format": "json"}).encode()
-            url = "https://query.wikidata.org/sparql"
-            for attempt in range(4):
-                try:
-                    with fetch(urllib.request.Request(url, data=body, headers=AGENT)) as response:
-                        found = json.load(response)["results"]["bindings"]
-                    break
-                except ValueError:  # Wikidata cuts the reply short when a query times out
-                    if attempt == 3:
-                        raise
-                    time.sleep(20)
-            for row in found:
-                masks[row["id"]["value"]] |= 1 << bit
+            found = wikidata(f"SELECT ?id WHERE {{ ?f wdt:P364 wd:{item}; wdt:P345 ?id }}")
+            for title in found:
+                masks[title] |= 1 << bit
             count += len(found)
             time.sleep(1)
         print(f"  {name}: {count}")
@@ -180,6 +189,7 @@ def main():
                 write(f"{section}-people.json",
                       [[short_id[p] for p in people[row[0]] if p in short_id] for row in ordered])
         counts[section] = [len(core[section]), len(more[section])]
+    write("marvel.json", sorted(load_marvel() & wanted))
     write("meta.json", {
         "updated": datetime.date.today().isoformat(),
         "genres": GENRES,

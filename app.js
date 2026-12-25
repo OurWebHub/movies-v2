@@ -84,9 +84,12 @@ const KIND_ONE = {
 };
 const YEAR = new Date().getFullYear();
 
+// Browsers don't let a page opened by double-clicking (file://) read the files next to it,
+// so in that case the catalogue comes from the live site.
+const DATA = location.protocol === 'file:' ? 'https://ourwebhub.github.io/movies-v2/data' : 'data';
 const files = {};
 function load(name) {
-    files[name] ??= fetch(`data/${name}.json`, { cache: 'no-cache' }).then(reply => {
+    files[name] ??= fetch(`${DATA}/${name}.json`, { cache: 'no-cache' }).then(reply => {
         if (!reply.ok) throw new Error(`${name}: ${reply.status}`);
         return reply.json();
     }).catch(error => { delete files[name]; throw error; });
@@ -265,14 +268,14 @@ dialog.addEventListener('click', event => { if (event.target === dialog) dialog.
 
 const pick = options => options[Math.floor(Math.random() * options.length)];
 const SCREENS = ['Screen 1 (the only one)', 'Screen 2: The Good Sofa', 'Screen 4: Blanket Fort', 'Screen 7: Lights Off, No Excuses'];
-// One line per ticket, so the pair always works together.
+// One line per ticket, so they always work together. The third is for a group of three.
 const SEAT_PERKS = [
-    ['Remote control rights', 'Remote control complaints'],
-    ['Official popcorn holder', 'Known popcorn thief'],
-    ['Will cry first', 'Will deny crying'],
-    ['Owns the blanket', 'Will steal the blanket'],
-    ['Asks “who is that?”', 'Also has no idea who that is'],
-    ['Stays awake till the end', 'Asleep by the interval'],
+    ['Remote control rights', 'Remote control complaints', 'Remote control finder'],
+    ['Official popcorn holder', 'Known popcorn thief', 'Popcorn refill department'],
+    ['Will cry first', 'Will deny crying', 'In charge of tissues'],
+    ['Owns the blanket', 'Will steal the blanket', 'Gets one corner of the blanket'],
+    ['Asks “who is that?”', 'Also has no idea who that is', 'Knows, and will spoil it'],
+    ['Stays awake till the end', 'Asleep by the interval', 'Asleep by the opening credits'],
 ];
 const PRICES = ['₹0 + one hug', 'One bowl of popcorn', 'Two samosas, non-negotiable', 'Free (you owe me chai)'];
 const WARNINGS = {
@@ -303,7 +306,7 @@ function nextShow() {
     return localTime(show);
 }
 
-function book(item) {
+function book(item, count) {
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const code = () => Array.from({ length: 6 }, () => pick([...letters])).join('');
     const row = pick([...'ABCDEFGHJK']), seat = 1 + Math.floor(Math.random() * 17);
@@ -313,7 +316,7 @@ function book(item) {
         item, when: nextShow(), screen: pick(SCREENS), price: pick(PRICES), id: code(),
         warning: WARNINGS[mood] || 'Side effects may include quoting this for weeks.',
         rule: ['series', 'mini'].includes(item.k) ? '“Just one more episode” is legally binding.' : pick(RULES),
-        seats: [0, 1].map(n => ({ seat: `${row}${seat + n}`, perk: perks[n], no: code() })),
+        seats: Array.from({ length: count }, (_, n) => ({ seat: `${row}${seat + n}`, perk: perks[n], no: code() })),
     };
 }
 
@@ -324,16 +327,28 @@ function openFinalise(item) {
     finalising = item;
     $('#finalise-title').textContent = `Finalise ${item.t} for movie night?`;
     $('#finalise-note').textContent = store.booking
-        ? `This replaces your tickets for ${store.booking.item.t}.` : 'Two tickets will be printed. No backing out after this.';
+        ? `This replaces your tickets for ${store.booking.item.t}.` : 'Your tickets get printed next. No backing out after this.';
+    $('#finalise-ask').hidden = false;
+    $('#finalise-count').hidden = true;
     finaliseBox.showModal();
 }
 $('#finalise-no').addEventListener('click', () => finaliseBox.close());
 finaliseBox.addEventListener('click', event => { if (event.target === finaliseBox) finaliseBox.close(); });
 $('#finalise-yes').addEventListener('click', () => {
-    finaliseBox.close();
-    change(s => { s.booking = book(finalising); });
-    if (store.booking?.item.id === finalising.id) location.hash = '#/tickets';
+    $('#finalise-title').textContent = 'How many tickets?';
+    $('#finalise-note').textContent = finalising.t;
+    $('#finalise-ask').hidden = true;
+    $('#finalise-count').hidden = false;
+    $('[data-tickets]', finaliseBox).focus();
 });
+$('.cancel', finaliseBox).addEventListener('click', () => finaliseBox.close());
+for (const button of finaliseBox.querySelectorAll('[data-tickets]')) {
+    button.addEventListener('click', () => {
+        finaliseBox.close();
+        change(s => { s.booking = book(finalising, +button.dataset.tickets); });
+        if (store.booking?.item.id === finalising.id) location.hash = '#/tickets';
+    });
+}
 
 function barcode(text) {
     // Decorative: bar widths come from the ticket number, so each ticket keeps its own pattern.
@@ -395,7 +410,7 @@ function ticketsPage() {
             el('button', {
                 class: 'button', type: 'button',
                 onclick: () => {
-                    if (!confirm('Tear up both tickets?')) return;
+                    if (!confirm('Tear up these tickets?')) return;
                     change(s => { s.booking = null; });
                     render();
                 },
@@ -471,10 +486,8 @@ async function recommend(kind) {
 
 /* ---------- Pages ---------- */
 
-const MARVEL = [9419884, 10648342, 9114286, 6791350, 9032400, 9376612, 4154664, 1270797, 1431045, 5463162, 371746, 1228705, 1300854, 800369, 1981115, 3501632, 458339, 1843866, 3498820, 2250912, 6320628, 10872600, 2015381, 3896198, 1211837, 1825683, 848228, 2395427, 4154756, 4154796];
 const POTTER = [241527, 295297, 304141, 330373, 373889, 417741, 926084, 1201607];
-const TILE_COLLECTIONS = { marvel: ['Marvel', MARVEL], potter: ['Harry Potter', POTTER] };
-const COLLECTIONS = { ...TILE_COLLECTIONS, hehe: ['Hehe 😜😅', [2322441, 4465564, 4477536]] };   // hehe: only the joke links to it
+const COLLECTIONS = { potter: ['Harry Potter', POTTER], hehe: ['Hehe 😜😅', [2322441, 4465564, 4477536]] };   // hehe: only the joke links to it
 const HIDDEN_TILES = ['Short', 'News', 'Talk-Show', 'Game-Show', 'Reality-TV'];   // still in the genre filter
 const TILE_NAMES = { Romance: 'Romance / Rom-Com', Family: 'Kids & Family' };
 const TILE_ORDER = ['Action', 'Comedy', 'Mystery', 'Horror', 'Family', 'Romance'];
@@ -489,7 +502,7 @@ const kindChips = (path, current, params = {}) => el('div', { class: 'chips' }, 
 
 async function genresPage() {
     const movies = await getKind('movie');
-    const used = new Set(POTTER.concat(MARVEL));
+    const used = new Set([...POTTER, ...Marvel.all.map(m => +m.id.slice(2))]);
     const tile = (name, href, id) => {
         const poster = el('div', { class: 'poster' });
         IMDb.lazyPoster(poster, imdbId(id));
@@ -503,7 +516,7 @@ async function genresPage() {
         used.add(movies.id[top]);
         return tile(TILE_NAMES[name] || name, url('browse', { genre: name }), movies.id[top]);
     });
-    const collections = Object.entries(TILE_COLLECTIONS).map(([key, [name, ids]]) => tile(name, `#/collection/${key}`, ids.at(-1)));
+    const collections = [tile('Marvel', '#/collection/marvel', 4154796), tile('Harry Potter', '#/collection/potter', POTTER.at(-1))];
     tiles.splice(TILE_ORDER.length, 0, ...collections);
     return ['Genres', el('h1', {}, 'Genre Pleech 😁'), kindChips('browse', null), el('div', { class: 'tiles' }, ...tiles)];
 }
@@ -540,13 +553,68 @@ async function browsePage(params) {
             dropdown('lang', 'Language', [['', 'All languages'], ...meta.languages]),
             dropdown('period', 'Year', ['', 'new', '2020', '2010', '2000', '1990', 'old'].map(p => [p, PERIODS[p]])),
             dropdown('sort', 'Sort by', Object.entries(SORTS).map(([key, [name]]) => [key, name]))),
-        el('div', { class: 'count' }, el('p', { class: 'note' }, `${picked.length.toLocaleString()} titles`), everything),
+        el('div', { class: 'count' }, el('p', { class: 'note' }, `${picked.length.toLocaleString()} ${picked.length === 1 ? 'title' : 'titles'}`), everything),
         genre === 'Romance' && lang === 'en'
             ? el('a', { class: 'joke', href: '#/collection/hehe' }, 'Nuvvu nannu kottavu ante idi click cheyyi 😂') : null,
         ...endlessGrid(picked.length, i => card(itemAt(data, picked[i], kind)))];
 }
 
-async function collectionPage(key) {
+/* Marvel: rows like the Marvel page on Disney+, each with its own full page */
+
+// A sideways-scrolling row, with arrows for people using a mouse.
+function shelf(name, href, cards) {
+    const strip = el('div', { class: 'strip' }, ...cards);
+    const arrow = (label, sign, way) => el('button', {
+        class: 'arrow', type: 'button', 'aria-label': `${name}: ${label}`,
+        onclick: () => strip.scrollBy({ left: way * strip.clientWidth * .85, behavior: 'smooth' }),
+    }, sign);
+    return el('section', { class: 'shelf' },
+        el('div', { class: 'shelf-head' }, el('h2', {}, name),
+            href ? el('a', { href }, 'See all') : null, arrow('back', '‹', -1), arrow('forward', '›', 1)),
+        strip);
+}
+
+async function marvelItems() {
+    const known = new Map();
+    const kinds = Object.keys(KINDS);
+    const sets = await Promise.all(kinds.map(getKind));
+    // Everything tagged as MCU, refreshed daily. Without it the page still works from marvel.js.
+    const tagged = await load('marvel').catch(() => []);
+    const wanted = new Set([...tagged, ...Marvel.all.map(m => +m.id.slice(2))]);
+    sets.forEach((data, k) => data.id.forEach((id, i) => { if (wanted.has(id)) known.set(imdbId(id), itemAt(data, i, kinds[k])); }));
+    const find = ({ id, title }) => known.get(id) || { id, t: title, y: 0, r: 0, v: 0, m: 0, g: 0, l: 0, k: 'movie' };
+    const placed = new Set(Marvel.rows.find(row => row.key === 'multiverse-saga').items.map(m => m.id));
+    const mcu = new Set([...tagged.map(imdbId), ...placed]);
+    const newest = [...known.values()].filter(item => mcu.has(item.id))
+        .sort((a, b) => b.y - a.y || !placed.has(b.id) - !placed.has(a.id) || [...placed].indexOf(b.id) - [...placed].indexOf(a.id)).slice(0, 15);
+    return { find, newest };
+}
+
+async function marvelPage(set) {
+    const { find, newest } = await marvelItems();
+    const href = key => `#/collection/marvel/${key}`;
+    const row = [...Marvel.rows, ...Marvel.characters].find(({ key }) => key === set);
+    const cards = ({ items, numbered }) => items.map((entry, i) =>
+        card(find(entry), [numbered && `No. ${i + 1}`, entry.note].filter(Boolean).join(' · ')));
+    if (row) {
+        const grid = el('div', { class: 'grid' }, ...cards(row));
+        return [row.name, back(href('').slice(0, -1), '← Marvel'), el('h1', {}, row.name), grid];
+    }
+    const faces = Marvel.characters.map(({ key, name, items }) => {
+        const poster = el('div', { class: 'poster' });
+        IMDb.lazyPoster(poster, items[0].id);
+        return el('a', { class: 'tile', href: href(key) }, poster, el('strong', {}, name));
+    });
+    const shelves = Marvel.rows.map(each => shelf(each.name, href(each.key), cards(each)));
+    shelves.splice(4, 0, shelf('Character Collections', null, faces));
+    return ['Marvel', back(), el('h1', {}, 'Marvel'),
+        el('div', { class: 'chips' }, ...Marvel.rows.map(({ key, name }) => el('a', { href: href(key) }, name))),
+        shelf('New from Marvel', null, newest.map(item => card(item))), ...shelves];
+}
+
+async function collectionPage(key, set) {
+    if (key === 'marvel') return marvelPage(set);
+
     const [name, ids] = COLLECTIONS[key] || [];
     if (!name) return genresPage();
     const data = await getKind('movie');
@@ -624,10 +692,10 @@ function listsPage() {
 /* ---------- Routing ---------- */
 
 function pageFor(path, params) {
-    const [name, arg] = path.split('/');
+    const [name, arg, set] = path.split('/');
     switch (name) {
         case 'genres': return genresPage();
-        case 'collection': return collectionPage(arg);
+        case 'collection': return collectionPage(arg, set);
         case 'search': return searchPage(params);
         case 'for-you': return forYouPage(params);
         case 'shortlist': return savedPage('Shortlist', newestFirst(store.shortlist), 'Nothing shortlisted. Tap the bookmark at the top right of a poster to line it up for tonight.');
@@ -643,6 +711,12 @@ function pageFor(path, params) {
         }
         default: return browsePage(params);
     }
+}
+
+function themeFor(path, params) {
+    const [name, arg] = path.split('/');
+    if (name === 'collection') return arg;
+    return !name || name === 'browse' ? params.genre : 'cozy';
 }
 
 let turn = 0;
@@ -669,6 +743,7 @@ async function render(keepScroll = false) {
     if (mine !== turn) return;   // you've already moved on to another page
     const [title, ...content] = page;
     document.title = `${title} · Movie Night`;
+    Themes.apply(themeFor(path, params));
     view.replaceChildren(...content.filter(Boolean));
     const section = { '': '#/', browse: '#/', collection: '#/genres', list: '#/lists' }[path.split('/')[0]] || `#/${path}`;
     for (const link of document.querySelectorAll('#nav a')) {
@@ -687,4 +762,5 @@ $('#search').addEventListener('submit', event => {
     document.activeElement.blur();
 });
 addEventListener('hashchange', () => render());
+Themes.apply('cozy');
 render();

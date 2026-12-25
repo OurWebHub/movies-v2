@@ -67,13 +67,21 @@ const IMDb = (() => {
         ? Promise.resolve(posters.get(id))
         : new Promise(resolve => { queue.push({ id, resolve }); next(); });
 
+    // Resolves to a loaded image, or null if IMDb has none or can't be reached.
+    async function picture(id, width) {
+        const url = await poster(id);
+        if (!url) return null;
+        return new Promise(resolve => {
+            const image = new Image();
+            image.alt = '';
+            image.onload = () => resolve(image);
+            image.onerror = () => resolve(null);
+            image.src = resize(url, width);
+        });
+    }
     async function show(box) {
-        const url = await poster(box.dataset.poster);
-        if (!url) return;
-        const image = new Image();
-        image.alt = '';
-        image.onload = () => box.replaceChildren(image);
-        image.src = resize(url, 380);
+        const image = await picture(box.dataset.poster, 380);
+        if (image) box.replaceChildren(image);
     }
     const watcher = new IntersectionObserver(entries => {
         for (const entry of entries) {
@@ -99,5 +107,5 @@ const IMDb = (() => {
         });
     }
 
-    return { link, search, lazyPoster };
+    return { link, search, lazyPoster, picture };
 })();

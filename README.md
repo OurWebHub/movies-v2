@@ -13,7 +13,7 @@ python3 scripts/build_catalog.py   # downloads about 1.1 GB the first time
 python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000>. On a Mac, if Python reports a certificate error, put `SSL_CERT_FILE=/etc/ssl/cert.pem` in front of the first command. Delete `.cache/` to fetch fresh IMDb data.
+Then open <http://localhost:8000>. You can also just double-click `index.html`; the catalogue then comes from the live site, so it needs no build. On a Mac, if Python reports a certificate error, put `SSL_CERT_FILE=/etc/ssl/cert.pem` in front of the first command. Delete `.cache/` to fetch fresh IMDb data.
 
 ## Licence note
 

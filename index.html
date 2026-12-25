@@ -6,9 +6,13 @@
     <meta name="robots" content="noindex">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍿</text></svg>">
     <title>Movie Night</title>
+    <meta name="theme-color" content="#2b1d18">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito:wght@400;700;800&display=swap">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <div id="scene" aria-hidden="true"></div>
     <header class="bar">
         <a class="brand" href="#/">Movie Night</a>
         <form id="search" role="search">
@@ -43,14 +47,23 @@
     <dialog id="finalise" aria-labelledby="finalise-title">
         <h2 id="finalise-title"></h2>
         <p id="finalise-note"></p>
-        <div class="yesno">
+        <div class="yesno" id="finalise-ask">
             <button class="button" type="button" id="finalise-no">No</button>
             <button class="button yes" type="button" id="finalise-yes">Yes</button>
+        </div>
+        <div id="finalise-count" hidden>
+            <div class="yesno">
+                <button class="button how-many" type="button" data-tickets="2"><b>2</b> tickets</button>
+                <button class="button how-many" type="button" data-tickets="3"><b>3</b> tickets</button>
+            </div>
+            <button class="button cancel" type="button">Cancel</button>
         </div>
     </dialog>
     <div id="toast" role="status"></div>
 
     <script src="imdb.js"></script>
+    <script src="themes.js"></script>
+    <script src="marvel.js"></script>
     <script src="app.js"></script>
 </body>
 </html>
