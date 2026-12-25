@@ -328,7 +328,7 @@ const HIDDEN_TILES = ['Short', 'News', 'Talk-Show', 'Game-Show', 'Reality-TV']; 
 const TILE_NAMES = { Romance: 'Romance / Rom-Com', Family: 'Kids & Family' };
 const TILE_ORDER = ['Action', 'Comedy', 'Mystery', 'Horror', 'Family', 'Romance'];
 
-const back = (href = '#/', text = '← Genres') => el('a', { class: 'back', href }, text);
+const back = (href = '#/genres', text = '← Genres') => el('a', { class: 'back', href }, text);
 const url = (path, params) => {
     const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value));
     return `#/${path}${query.size ? '?' + query : ''}`;
@@ -336,7 +336,7 @@ const url = (path, params) => {
 const kindChips = (path, current, params = {}) => el('div', { class: 'chips' }, ...Object.entries(KINDS).map(([kind, name]) =>
     el('a', { href: url(path, { ...params, type: kind }), 'aria-current': kind === current && 'true' }, name)));
 
-async function homePage() {
+async function genresPage() {
     const movies = await getKind('movie');
     const used = new Set(POTTER.concat(MARVEL));
     const tile = (name, href, id) => {
@@ -383,7 +383,7 @@ async function browsePage(params) {
         },
     }, `Include ${more.toLocaleString()} lesser-known ${KINDS[kind].toLowerCase()}`);
 
-    return [title, back(), el('h1', {}, title), kindChips('browse', kind, params),
+    return [title, genre ? back() : null, el('h1', {}, title), kindChips('browse', kind, params),
         el('div', { class: 'filters' },
             dropdown('genre', 'Genre', [['', 'All genres'], ...meta.genres.map(g => [g, g])]),
             dropdown('lang', 'Language', [['', 'All languages'], ...meta.languages]),
@@ -397,7 +397,7 @@ async function browsePage(params) {
 
 async function collectionPage(key) {
     const [name, ids] = COLLECTIONS[key] || [];
-    if (!name) return homePage();
+    if (!name) return genresPage();
     const data = await getKind('movie');
     const items = ids.map(id => data.id.indexOf(id)).filter(i => i >= 0).map(i => itemAt(data, i, 'movie'));
     return [name, back(), el('h1', {}, name), ...itemsGrid(items)];
@@ -406,7 +406,7 @@ async function collectionPage(key) {
 const plain = text => text.normalize('NFKD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim();
 async function searchPage({ q = '' }) {
     q = q.trim();
-    if (!q) return homePage();
+    if (!q) return genresPage();
     const [live, ...sets] = await Promise.all([
         IMDb.search(q).catch(() => null),
         ...['movie', 'series'].map(async kind => [kind, await getKind(kind)]),
@@ -475,7 +475,7 @@ function listsPage() {
 function pageFor(path, params) {
     const [name, arg] = path.split('/');
     switch (name) {
-        case 'browse': return browsePage(params);
+        case 'genres': return genresPage();
         case 'collection': return collectionPage(arg);
         case 'search': return searchPage(params);
         case 'for-you': return forYouPage(params);
@@ -489,7 +489,7 @@ function pageFor(path, params) {
             page[1] = back('#/lists', '← Lists');
             return page;
         }
-        default: return homePage();
+        default: return browsePage(params);
     }
 }
 
@@ -517,7 +517,7 @@ async function render(keepScroll = false) {
     const [title, ...content] = page;
     document.title = `${title} · Movie Night`;
     view.replaceChildren(...content.filter(Boolean));
-    const section = { '': '#/', browse: '#/', collection: '#/', list: '#/lists' }[path.split('/')[0]] || `#/${path}`;
+    const section = { '': '#/', browse: '#/', collection: '#/genres', list: '#/lists' }[path.split('/')[0]] || `#/${path}`;
     for (const link of document.querySelectorAll('#nav a')) {
         if (link.getAttribute('href') === section) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
