@@ -14,7 +14,7 @@
         <form id="search" role="search">
             <input type="search" name="q" placeholder="Search all of IMDb" aria-label="Search all of IMDb" autocomplete="off" enterkeyhint="search">
         </form>
-        <a class="book" href="https://forms.gle/i3RCjvxHSVi5ek6k9">Book Now</a>
+        <a class="book" id="my-tickets" href="#/tickets" hidden>Your tickets</a>
     </header>
     <nav id="nav" aria-label="Sections">
         <a href="#/">Titles</a>
@@ -39,6 +39,14 @@
             <button>Create</button>
         </form>
         <button class="done" type="button">Done</button>
+    </dialog>
+    <dialog id="finalise" aria-labelledby="finalise-title">
+        <h2 id="finalise-title"></h2>
+        <p id="finalise-note"></p>
+        <div class="yesno">
+            <button class="button" type="button" id="finalise-no">No</button>
+            <button class="button yes" type="button" id="finalise-yes">Yes</button>
+        </div>
     </dialog>
     <div id="toast" role="status"></div>
 

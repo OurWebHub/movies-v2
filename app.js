@@ -20,9 +20,12 @@ const STORE = 'movies-v2';
 function readStore() {
     try {
         const saved = JSON.parse(localStorage.getItem(STORE)) || {};
-        return { likes: saved.likes || {}, shortlist: saved.shortlist || {}, lists: saved.lists || [] };
+        return {
+            likes: saved.likes || {}, shortlist: saved.shortlist || {}, lists: saved.lists || [],
+            booking: saved.booking || null,
+        };
     } catch {
-        return { likes: {}, shortlist: {}, lists: [] };
+        return { likes: {}, shortlist: {}, lists: [], booking: null };
     }
 }
 let store = readStore();
@@ -52,12 +55,14 @@ function refreshButtons() {
     const saved = new Set(store.lists.flatMap(list => Object.keys(list.items)));
     for (const button of document.querySelectorAll('.act')) {
         const { act, id } = button.dataset;
-        const on = act === 'save' ? saved.has(id) : id in store[act];
+        const on = act === 'save' ? saved.has(id)
+            : act === 'finalise' ? store.booking?.item.id === id : id in store[act];
         button.setAttribute('aria-pressed', on);
     }
     for (const badge of document.querySelectorAll('[data-count]')) {
         badge.textContent = Object.keys(store[badge.dataset.count]).length || '';
     }
+    $('#my-tickets').hidden = !store.booking;
 }
 
 let toastTimer;
@@ -144,6 +149,7 @@ function select(data, { genre, lang, period, sort }) {
 /* ---------- Cards ---------- */
 
 const ICONS = {
+    finalise: '<path d="M3 7h18v3.5a1.8 1.8 0 0 0 0 3.5V17H3v-3a1.8 1.8 0 0 0 0-3.5zM14.5 7v2M14.5 11v2M14.5 15v2"/>',
     shortlist: '<path d="M6 3h12v18l-6-4.5L6 21z"/>',
     likes: '<path d="M12 20.5S3.5 15.6 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.3-8.5 11.2-8.5 11.2z"/>',
     save: '<path d="M3 6h13M3 11h13M3 16h7M17 14v7M13.5 17.5h7"/>',
@@ -154,6 +160,7 @@ function actButton(act, className, label, item) {
         'aria-pressed': 'false', 'data-act': act, 'data-id': item.id,
         onclick: () => {
             if (act === 'save') return openSave(item);
+            if (act === 'finalise') return openFinalise(item);
             const added = toggle(act, item);
             const where = act === 'likes' ? 'Liked' : 'your shortlist';
             toast(added ? (act === 'likes' ? 'Liked' : `Added to ${where}`) : `Removed from ${where}`);
@@ -174,6 +181,7 @@ function card(item, why) {
     ];
     return el('article', { class: 'card' },
         el('div', { class: 'thumb' }, poster,
+            actButton('finalise', 'finalise', 'Finalise for movie night', item),
             actButton('shortlist', 'shortlist', 'Shortlist', item),
             actButton('save', 'save', 'Save to a list', item),
             actButton('likes', 'like', 'Like', item)),
@@ -253,6 +261,148 @@ $('#new-list').addEventListener('submit', event => {
 $('.done', dialog).addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
 
+/* ---------- Finalising and tickets ---------- */
+
+const pick = options => options[Math.floor(Math.random() * options.length)];
+const SCREENS = ['Screen 1 (the only one)', 'Screen 2: The Good Sofa', 'Screen 4: Blanket Fort', 'Screen 7: Lights Off, No Excuses'];
+// One line per ticket, so the pair always works together.
+const SEAT_PERKS = [
+    ['Remote control rights', 'Remote control complaints'],
+    ['Official popcorn holder', 'Known popcorn thief'],
+    ['Will cry first', 'Will deny crying'],
+    ['Owns the blanket', 'Will steal the blanket'],
+    ['Asks “who is that?”', 'Also has no idea who that is'],
+    ['Stays awake till the end', 'Asleep by the interval'],
+];
+const PRICES = ['₹0 + one hug', 'One bowl of popcorn', 'Two samosas, non-negotiable', 'Free (you owe me chai)'];
+const WARNINGS = {
+    Horror: 'Hand-holding is compulsory during jump scares.',
+    Romance: 'Management is not responsible for sudden cuddling.',
+    Animation: 'Adults may cry. Children will judge.',
+    Comedy: 'Laughing before the punchline will be fined.',
+    Mystery: 'Guessing the killer out loud costs one snack.',
+    Thriller: 'Please grip the armrest, not your neighbour. Or do.',
+    Action: 'Do not attempt the stunts on the sofa.',
+    'Sci-Fi': 'Pausing to explain the science is limited to twice.',
+    Documentary: 'You will say “did you know” for a week.',
+    Drama: 'Tissues are sold separately.',
+};
+const RULES = [
+    'No refunds, no exchanges, no “let’s watch something else”.',
+    'Phones caught glowing will be confiscated.',
+    'Latecomers must bring dessert.',
+    'Snoring voids this ticket.',
+];
+
+const pad = n => String(n).padStart(2, '0');
+const localTime = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function nextShow() {
+    const show = new Date();
+    if (show.getHours() >= 21) show.setDate(show.getDate() + 1);
+    show.setHours(21, 0, 0, 0);
+    return localTime(show);
+}
+
+function book(item) {
+    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const code = () => Array.from({ length: 6 }, () => pick([...letters])).join('');
+    const row = pick([...'ABCDEFGHJK']), seat = 1 + Math.floor(Math.random() * 17);
+    const mood = Object.keys(WARNINGS).find(genre => item.g & genreBit(genre));
+    const perks = pick(SEAT_PERKS);
+    return {
+        item, when: nextShow(), screen: pick(SCREENS), price: pick(PRICES), id: code(),
+        warning: WARNINGS[mood] || 'Side effects may include quoting this for weeks.',
+        rule: ['series', 'mini'].includes(item.k) ? '“Just one more episode” is legally binding.' : pick(RULES),
+        seats: [0, 1].map(n => ({ seat: `${row}${seat + n}`, perk: perks[n], no: code() })),
+    };
+}
+
+const finaliseBox = $('#finalise');
+let finalising;
+function openFinalise(item) {
+    if (store.booking?.item.id === item.id) { location.hash = '#/tickets'; return; }
+    finalising = item;
+    $('#finalise-title').textContent = `Finalise ${item.t} for movie night?`;
+    $('#finalise-note').textContent = store.booking
+        ? `This replaces your tickets for ${store.booking.item.t}.` : 'Two tickets will be printed. No backing out after this.';
+    finaliseBox.showModal();
+}
+$('#finalise-no').addEventListener('click', () => finaliseBox.close());
+finaliseBox.addEventListener('click', event => { if (event.target === finaliseBox) finaliseBox.close(); });
+$('#finalise-yes').addEventListener('click', () => {
+    finaliseBox.close();
+    change(s => { s.booking = book(finalising); });
+    if (store.booking?.item.id === finalising.id) location.hash = '#/tickets';
+});
+
+function barcode(text) {
+    // Decorative: bar widths come from the ticket number, so each ticket keeps its own pattern.
+    let x = 0, bars = '';
+    for (const letter of text.repeat(4)) {
+        const n = letter.charCodeAt(0);
+        bars += `<rect x="${x}" width="${1 + n % 3}" height="40"/>`;
+        x += 3 + n % 3 + (n >> 2) % 3;
+    }
+    const holder = el('div', { class: 'barcode', 'aria-hidden': 'true' });
+    holder.innerHTML = `<svg viewBox="0 0 ${x} 40" preserveAspectRatio="none">${bars}</svg>`;
+    return holder;
+}
+
+function ticket(booking, { seat, perk, no }) {
+    const { item } = booking, when = new Date(booking.when);
+    const date = when.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    const time = when.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
+    const poster = el('div', { class: 'poster' }, el('span', { class: 'noposter' }, item.t));
+    IMDb.lazyPoster(poster, item.id);
+    const fact = (name, value, wide) => el('div', { class: wide && 'wide' }, el('dt', {}, name), el('dd', {}, value));
+    const about = [item.y, KIND_ONE[item.k], item.m && `${item.m} min`].filter(Boolean).join(' · ');
+    return el('article', { class: 'ticket', 'aria-label': `Ticket for ${item.t}, seat ${seat}` },
+        el('div', { class: 'ticket-poster' }, poster),
+        el('div', { class: 'ticket-main' },
+            el('p', { class: 'cinema' }, 'Movie Night Cinemas'),
+            el('h2', {}, item.t),
+            about ? el('p', { class: 'about' }, about) : null,
+            el('dl', {},
+                fact('Date', date), fact('Show', time), fact('Seat', seat), fact('Price', booking.price),
+                fact('Screen', booking.screen, true), fact('Seat duties', perk, true)),
+            el('p', { class: 'small' }, `${booking.warning} ${booking.rule}`)),
+        el('div', { class: 'stub' },
+            el('strong', {}, 'Admit one'), el('span', { class: 'seat' }, seat),
+            el('span', {}, `${date}, ${time}`),
+            barcode(no), el('span', { class: 'number' }, `${booking.id}-${no}`)));
+}
+
+function ticketsPage() {
+    const { booking } = store;
+    if (!booking) {
+        return ['Tickets', back('#/', '← Titles'), el('h1', {}, 'Your tickets'),
+            el('p', { class: 'empty' }, 'No tickets yet. Tap the ticket at the top left of a poster to finalise it.')];
+    }
+    const tickets = el('div', { class: 'tickets' });
+    const draw = () => tickets.replaceChildren(...store.booking.seats.map(seat => ticket(store.booking, seat)));
+    draw();
+    return ['Tickets', back('#/', '← Titles'), el('h1', {}, 'It’s a date. Here are your tickets 🎟️'),
+        el('div', { class: 'filters' },
+            el('label', { class: 'when' }, 'Movie night is on ', el('input', {
+                type: 'datetime-local', value: booking.when,
+                onchange: event => {
+                    const { value } = event.target;
+                    if (!value || !store.booking) return;
+                    change(s => { if (s.booking) s.booking.when = value; });
+                    if (store.booking) draw();
+                },
+            })),
+            el('button', {
+                class: 'button', type: 'button',
+                onclick: () => {
+                    if (!confirm('Tear up both tickets?')) return;
+                    change(s => { s.booking = null; });
+                    render();
+                },
+            }, 'Tear up tickets')),
+        tickets];
+}
+
 /* ---------- Recommendations ---------- */
 
 // Each title is compared with everything you liked: shared genres (rare ones count more),
@@ -323,7 +473,8 @@ async function recommend(kind) {
 
 const MARVEL = [9419884, 10648342, 9114286, 6791350, 9032400, 9376612, 4154664, 1270797, 1431045, 5463162, 371746, 1228705, 1300854, 800369, 1981115, 3501632, 458339, 1843866, 3498820, 2250912, 6320628, 10872600, 2015381, 3896198, 1211837, 1825683, 848228, 2395427, 4154756, 4154796];
 const POTTER = [241527, 295297, 304141, 330373, 373889, 417741, 926084, 1201607];
-const COLLECTIONS = { marvel: ['Marvel', MARVEL], potter: ['Harry Potter', POTTER] };
+const TILE_COLLECTIONS = { marvel: ['Marvel', MARVEL], potter: ['Harry Potter', POTTER] };
+const COLLECTIONS = { ...TILE_COLLECTIONS, hehe: ['Hehe 😜😅', [2322441, 4465564, 4477536]] };   // hehe: only the joke links to it
 const HIDDEN_TILES = ['Short', 'News', 'Talk-Show', 'Game-Show', 'Reality-TV'];   // still in the genre filter
 const TILE_NAMES = { Romance: 'Romance / Rom-Com', Family: 'Kids & Family' };
 const TILE_ORDER = ['Action', 'Comedy', 'Mystery', 'Horror', 'Family', 'Romance'];
@@ -352,7 +503,7 @@ async function genresPage() {
         used.add(movies.id[top]);
         return tile(TILE_NAMES[name] || name, url('browse', { genre: name }), movies.id[top]);
     });
-    const collections = Object.entries(COLLECTIONS).map(([key, [name, ids]]) => tile(name, `#/collection/${key}`, ids.at(-1)));
+    const collections = Object.entries(TILE_COLLECTIONS).map(([key, [name, ids]]) => tile(name, `#/collection/${key}`, ids.at(-1)));
     tiles.splice(TILE_ORDER.length, 0, ...collections);
     return ['Genres', el('h1', {}, 'Genre Pleech 😁'), kindChips('browse', null), el('div', { class: 'tiles' }, ...tiles)];
 }
@@ -391,7 +542,7 @@ async function browsePage(params) {
             dropdown('sort', 'Sort by', Object.entries(SORTS).map(([key, [name]]) => [key, name]))),
         el('div', { class: 'count' }, el('p', { class: 'note' }, `${picked.length.toLocaleString()} titles`), everything),
         genre === 'Romance' && lang === 'en'
-            ? el('a', { class: 'joke', href: 'random_movie.html' }, 'Nuvvu nannu kottavu ante idi click cheyyi 😂') : null,
+            ? el('a', { class: 'joke', href: '#/collection/hehe' }, 'Nuvvu nannu kottavu ante idi click cheyyi 😂') : null,
         ...endlessGrid(picked.length, i => card(itemAt(data, picked[i], kind)))];
 }
 
@@ -482,6 +633,7 @@ function pageFor(path, params) {
         case 'shortlist': return savedPage('Shortlist', newestFirst(store.shortlist), 'Nothing shortlisted. Tap the bookmark at the top right of a poster to line it up for tonight.');
         case 'likes': return savedPage('Liked', newestFirst(store.likes), 'Nothing liked yet. Tap the heart on a poster.');
         case 'lists': return listsPage();
+        case 'tickets': return ticketsPage();
         case 'list': {
             const list = store.lists.find(l => l.id === arg);
             if (!list) return listsPage();
@@ -499,6 +651,7 @@ async function render(keepScroll = false) {
     const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
     const params = Object.fromEntries(new URLSearchParams(query));
     if (dialog.open) dialog.close();
+    if (finaliseBox.open) finaliseBox.close();
     const waiting = setTimeout(() => {
         if (mine === turn) view.replaceChildren(el('p', { class: 'empty' }, 'Loading…'));
     }, 150);

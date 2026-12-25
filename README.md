@@ -4,7 +4,7 @@ A movie-night picker covering IMDb's rated movies, series, mini-series, short fi
 
 - **Catalogue:** `scripts/build_catalog.py` turns [IMDb's official datasets](https://developer.imdb.com/non-commercial-datasets/) into `data/*.json`. A GitHub Action runs it daily and deploys the site, so new releases appear on their own once they have ratings. Original languages come from Wikidata, since IMDb's datasets leave them out.
 - **Posters and search:** `imdb.js` asks IMDb's autocomplete service live, from the visitor's browser. This service is undocumented; if it changes, cards fall back to showing titles.
-- **Likes, shortlist and lists:** kept in the browser's `localStorage`, so each device has its own.
+- **Likes, shortlist, lists and tickets:** kept in the browser's `localStorage`, so each device has its own.
 
 ## Run it locally
 

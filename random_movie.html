@@ -2,40 +2,11 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍿</text></svg>">
-    <title>Hehe 😜😅</title>
-    <link rel="stylesheet" href="style.css">
+    <title>Movie Night</title>
+    <!-- This page is now part of the main site; keep old links working. -->
+    <script>location.replace('./#/collection/hehe');</script>
+    <noscript><meta http-equiv="refresh" content="0; url=./"></noscript>
 </head>
-<body>
-    <header class="bar">
-        <a class="back" href="./#/genres">← Genres</a>
-        <a class="book" href="https://forms.gle/i3RCjvxHSVi5ek6k9">Book Now</a>
-    </header>
-    <main>
-        <h1>Hehe 😜😅</h1>
-        <div class="grid" id="movies"></div>
-    </main>
-    <script src="imdb.js"></script>
-    <script>
-        const movies = [
-            ['tt2322441', 'Fifty Shades of Grey', 2015],
-            ['tt4465564', 'Fifty Shades Darker', 2017],
-            ['tt4477536', 'Fifty Shades Freed', 2018],
-        ];
-        for (const [id, title, year] of movies) {
-            const link = document.createElement('a');
-            link.className = 'card';
-            link.href = IMDb.link(id);
-            link.target = '_blank';
-            link.rel = 'noopener';
-            link.innerHTML = '<div class="thumb"><div class="poster"><span class="noposter"></span></div></div><h3></h3><p></p>';
-            link.querySelector('.noposter').textContent = link.querySelector('h3').textContent = title;
-            link.querySelector('p').textContent = year;
-            document.getElementById('movies').append(link);
-            IMDb.lazyPoster(link.querySelector('.poster'), id);
-        }
-    </script>
-</body>
+<body><a href="./#/collection/hehe">Go to Movie Night</a></body>
 </html>
